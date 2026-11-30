@@ -96,8 +96,13 @@ func (s *Server) prepareEndpoint(kind transport.Kind, cfg *config.ServerConfig, 
 		if err != nil {
 			return nil, fmt.Errorf("listen TCP %s: %w", bindAddr, err)
 		}
+		allow, err := s.openFirewall("tcp", addrPort(listener.Addr()))
+		if err != nil {
+			_ = listener.Close()
+			return nil, fmt.Errorf("open TCP firewall port %s: %w", listener.Addr(), err)
+		}
 		return &tcpEndpoint{
-			server: s, listener: listener, conns: make(map[net.Conn]bool),
+			server: s, listener: listener, conns: make(map[net.Conn]bool), firewall: allow,
 			readyCh: make(chan struct{}), workerDoneCh: make(chan struct{}),
 		}, nil
 	}
@@ -108,8 +113,14 @@ func (s *Server) prepareEndpoint(kind transport.Kind, cfg *config.ServerConfig, 
 	if err != nil {
 		return nil, fmt.Errorf("listen UDP %s: %w", bindAddr, err)
 	}
+	allow, err := s.openFirewall("udp", addrPort(packetConn.LocalAddr()))
+	if err != nil {
+		_ = packetConn.Close()
+		return nil, fmt.Errorf("open UDP firewall port %s: %w", packetConn.LocalAddr(), err)
+	}
 	e := &hy2Endpoint{
 		packetConn:   packetConn,
+		firewall:     allow,
 		readyCh:      make(chan struct{}),
 		workerDoneCh: make(chan struct{}),
 	}
@@ -169,6 +180,13 @@ func (s *Server) prepareEndpoint(kind transport.Kind, cfg *config.ServerConfig, 
 	return e, nil
 }
 
+func (s *Server) openFirewall(protocol string, port int) (io.Closer, error) {
+	if s == nil || s.firewall == nil || port <= 0 {
+		return nil, nil
+	}
+	return s.firewall.Open(protocol, port)
+}
+
 // onceCloser makes cleanup safe across both upstream construction failure and
 // local rollback. The HY2 implementation may close Cleanup itself on failure.
 type onceCloser struct {
@@ -192,6 +210,7 @@ func (c *onceCloser) Close() error {
 type hy2Endpoint struct {
 	server     hyserver.Server
 	packetConn net.PacketConn
+	firewall   io.Closer
 	cleanup    *onceCloser
 	closeOnce  sync.Once
 	closeErr   error
@@ -229,6 +248,9 @@ func (e *hy2Endpoint) Close() error {
 			errs = append(errs, err)
 		}
 		errs = append(errs, e.cleanup.Close())
+		if e.firewall != nil {
+			errs = append(errs, e.firewall.Close())
+		}
 		e.closeErr = errors.Join(errs...)
 	})
 	return e.closeErr
@@ -244,6 +266,7 @@ const (
 type tcpEndpoint struct {
 	server         *Server
 	listener       net.Listener
+	firewall       io.Closer
 	mu             sync.Mutex
 	conns          map[net.Conn]bool // false: TLS/auth pending; true: authenticated root
 	pending, roots int
@@ -357,6 +380,9 @@ func (e *tcpEndpoint) Close() error {
 			_ = conn.Close()
 		}
 		e.workers.Wait()
+		if e.firewall != nil {
+			e.closeErr = errors.Join(e.closeErr, e.firewall.Close())
+		}
 	})
 	return e.closeErr
 }

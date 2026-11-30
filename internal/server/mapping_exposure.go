@@ -519,6 +519,13 @@ func (m *mappingManager) switchExposureLocked(sess *clientSession, rt *mappingRu
 		rt.udpMu.Unlock()
 		return result, err
 	}
+	if err := m.attachFirewall(rt.mapping.Type, requested, newListeners.Port(), newListeners); err != nil {
+		_ = newListeners.Close()
+		result, err := m.rollbackExposureLocked(sess, rt, oldExposure, oldPort, requested, err, false)
+		finishUDPWrapperSwitch(oldPublic, rt)
+		rt.udpMu.Unlock()
+		return result, err
+	}
 
 	// The new set is not published yet. Release udpMu before the fsync so an
 	// attachment sees nil and returns instead of blocking on disk I/O.
@@ -613,6 +620,12 @@ func finishUDPWrapperSwitch(public *publicUDPConn, rt *mappingRuntime) {
 // failures are reported as 409 with the retained state.
 func (m *mappingManager) rollbackExposureLocked(sess *clientSession, rt *mappingRuntime, oldExposure view.Exposure, port int, requested view.Exposure, cause error, persistence bool) (view.MappingView, error) {
 	restored, restoreErr := bindMappingListeners(oldExposure, m.bindHost, rt.mapping.Type, port)
+	if restoreErr == nil {
+		if err := m.attachFirewall(rt.mapping.Type, oldExposure, restored.Port(), restored); err != nil {
+			_ = restored.Close()
+			restoreErr = err
+		}
+	}
 	if restoreErr != nil {
 		rt.listeners = nil
 		rt.status = mappingStatusFailed

@@ -85,6 +85,14 @@ func (m *mappingManager) bindLocked(sess *clientSession, rt *mappingRuntime, ign
 
 		rt.listeners = listeners
 		rt.assignedPort = listeners.Port()
+		if err := m.attachFirewall(mapping.Type, rt.exposure, rt.assignedPort, listeners); err != nil {
+			port := rt.assignedPort
+			_ = listeners.Close()
+			rt.listeners = nil
+			rt.assignedPort = 0
+			m.log.Warn("open mapping firewall rule failed", "mapping", rt.id, "port", port, "error", err)
+			return m.fail(rt, control.CodeInternal)
+		}
 		rt.errCode = ""
 		if mapping.Type == "tcp" {
 			rt.connSem = make(chan struct{}, maxConnectionsPerMapping)

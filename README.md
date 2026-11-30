@@ -928,6 +928,7 @@ Rules:
 | `ports.deny` | Ports or ranges that are always rejected. Deny wins over allow. |
 | `ports.auto_range` | Range used for `remote_port: 0` when `allow` is empty. Default `20000-29999`. |
 | `ports.offline_reserve` | How long an offline client keeps a soft reservation. Default `24h`. Hot updates require at least `1s`; `0` is rejected. |
+| `firewall.auto_open` | Opt-in Linux iptables/ip6tables INPUT rules for the bound transport port and each live public mapping port. Default `false`; cloud security groups are not changed. Requires root or `CAP_NET_ADMIN`. |
 | `web.listen` | Management address. The example uses `127.0.0.1:7500`. |
 | `web.username` | Console username. Default `admin` when `web.listen` is set. |
 | `web.password_hash` | bcrypt hash. Empty generates a password on first start. |
@@ -1683,6 +1684,14 @@ the cloud security group. Let the server install the redirect with a range
 [Port hopping](#port-hopping). The host INPUT
 chain only needs the first `listen` port, because the redirect happens in
 PREROUTING.
+
+On Linux, an optional `firewall.auto_open: true` in `server.yaml` makes
+`hy2tund` add iptables/ip6tables INPUT accept rules for the bound transport
+port and each public mapping port as it binds, removing them when the listener
+closes. It is off by default, requires root or `CAP_NET_ADMIN`, and does not
+change cloud security groups. Local-exposure mappings do not receive a public
+rule. If no iptables/ip6tables backend is available, startup fails rather than
+silently leaving the ports closed.
 
 On the client host, follow the outbound column above: `hy2` needs UDP only,
 `tcp` needs TCP only, and `hy2+tcp` needs both. Windows may show a firewall

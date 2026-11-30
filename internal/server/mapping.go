@@ -45,6 +45,7 @@ type mappingManager struct {
 	bindHost string
 	reserved map[int]struct{}
 	data     *dataStreams
+	firewall firewallOpener
 	// persistExposureFn is a test seam for the live switch transaction. A nil
 	// value uses persistExposure.
 	persistExposureFn func(clientID, mappingID string, exposure view.Exposure) error
@@ -63,6 +64,21 @@ type mappingManager struct {
 	// serveTCP handles public connections for a newly bound TCP mapping. It is
 	// installed by Server.New before any mapping can be registered.
 	serveTCP func(*clientSession, *mappingRuntime, net.Listener, uint64)
+}
+
+// attachFirewall opens the public INPUT allow rule for one mapping listener
+// set. Local exposure never needs a public rule; the auto-open switch is
+// opt-in and nil means disabled.
+func (m *mappingManager) attachFirewall(protocol string, exposure view.Exposure, port int, listeners *mappingListenerSet) error {
+	if m == nil || m.firewall == nil || listeners == nil || port <= 0 || exposure == view.ExposureLocal {
+		return nil
+	}
+	closer, err := m.firewall.Open(protocol, port)
+	if err != nil {
+		return err
+	}
+	listeners.firewall = closer
+	return nil
 }
 
 func newMappingManager(policy *ports.Policy, store *state.Store, log *slog.Logger, bindHost string, reserved map[int]struct{}, data *dataStreams) *mappingManager {

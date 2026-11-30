@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"sort"
@@ -23,6 +24,7 @@ import (
 
 	"hy2tun/internal/config"
 	"hy2tun/internal/credentials"
+	"hy2tun/internal/firewall"
 	"hy2tun/internal/ports"
 	"hy2tun/internal/state"
 	"hy2tun/internal/transport"
@@ -30,6 +32,13 @@ import (
 	"hy2tun/internal/view"
 	"hy2tun/internal/webui/serverui"
 )
+
+// firewallOpener owns dynamic host firewall allow rules for public listeners.
+// A nil opener means the opt-in auto-open switch is disabled.
+type firewallOpener interface {
+	Open(protocol string, port int) (io.Closer, error)
+	Close() error
+}
 
 // Server is a running hy2tund HY2 server.
 type Server struct {
@@ -61,6 +70,7 @@ type Server struct {
 	data       *dataStreams
 	probeSlots chan struct{}
 	web        *serverui.Server
+	firewall   firewallOpener
 
 	// credentials is the live credential pair used by the HY2 authenticator
 	// and the control-token check. It is replaced atomically on rotation.
@@ -125,6 +135,13 @@ func New(cfg *config.ServerConfig, log *slog.Logger) (*Server, error) {
 		saveConfig:  config.SaveServer,
 	}
 	s.trustProxy.Store(cfg.Web.TrustProxy)
+	if cfg.Firewall.AutoOpen {
+		opener, err := firewall.NewAutoOpen(log)
+		if err != nil {
+			return nil, fmt.Errorf("enable firewall auto-open: %w", err)
+		}
+		s.firewall = opener
+	}
 
 	policy, err := ports.NewPolicy(cfg.Ports.Allow, cfg.Ports.Deny, cfg.Ports.AutoRange)
 	if err != nil {
@@ -141,6 +158,7 @@ func New(cfg *config.ServerConfig, log *slog.Logger) (*Server, error) {
 		}
 	}()
 	s.mappings = newMappingManager(policy, s.store, log, cfg.ListenHost, s.reservedPorts(), s.data)
+	s.mappings.firewall = s.firewall
 	s.mappings.serveTCP = s.serveTCP
 	s.control = newControlHandler(s, log)
 	bindAddr, err := cfg.TCPListenAddress()
@@ -258,6 +276,11 @@ func (s *Server) Close() error {
 		}
 		if s.mappings != nil {
 			s.mappings.closeAll()
+		}
+		if s.firewall != nil {
+			if err := s.firewall.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("close firewall auto-open: %w", err))
+			}
 		}
 		if s.data != nil {
 			s.data.closeAll()

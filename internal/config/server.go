@@ -24,6 +24,7 @@ type ServerConfig struct {
 	QUIC         QUICConfig      `yaml:"quic" json:"quic"`
 	Control      ControlConfig   `yaml:"control" json:"control"`
 	Ports        PortsConfig     `yaml:"ports" json:"ports"`
+	Firewall     FirewallConfig  `yaml:"firewall" json:"firewall"`
 	Web          WebConfig       `yaml:"web" json:"web"`
 	StateFile    string          `yaml:"state_file" json:"state_file"`
 	Log          LogConfig       `yaml:"log" json:"log"`
@@ -33,6 +34,13 @@ type ServerConfig struct {
 	// ConfigPath is the file this configuration was loaded from or saved to.
 	// It is runtime metadata and is never serialized.
 	ConfigPath string `yaml:"-" json:"-"`
+}
+
+// FirewallConfig controls the opt-in dynamic host firewall rules for public
+// transport and mapping listeners. Cloud provider security groups are never
+// modified.
+type FirewallConfig struct {
+	AutoOpen bool `yaml:"auto_open" json:"auto_open"`
 }
 
 // LoadServer reads, parses, and validates a server config file.

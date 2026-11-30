@@ -88,6 +88,13 @@ credentials:
 # free port; deny always wins. Each entry is a single port or an inclusive
 # range. remote_port: 0 on the client allocates from allow when it is
 # non-empty, otherwise from auto_range.
+# Opt-in host firewall management. When enabled, hy2tund adds iptables/ip6tables
+# INPUT accept rules for the bound transport port and each public mapping port
+# as it binds, and removes them when the listener closes. It never changes cloud
+# security groups. Default false.
+firewall:
+  auto_open: false
+
 ports:
   allow: ["2222", "8000-8100", "51820"]
   deny: []

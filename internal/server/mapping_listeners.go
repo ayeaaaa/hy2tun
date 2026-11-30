@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"strconv"
@@ -29,6 +30,9 @@ const (
 type mappingListenerSet struct {
 	TCP []net.Listener
 	UDP *multiUDPConn
+	// firewall owns the public INPUT allow rule for this listener set. It is
+	// nil for local exposure or when auto-open is disabled.
+	firewall io.Closer
 	// UnavailableFamilies lists the families ("ipv4"/"ipv6") that could not be
 	// bound on the latest attempt. It is runtime diagnostics, never an OS
 	// error string.
@@ -58,6 +62,9 @@ func (s *mappingListenerSet) Close() error {
 			if err := s.UDP.Close(); err != nil {
 				errs = append(errs, err)
 			}
+		}
+		if s.firewall != nil {
+			errs = append(errs, s.firewall.Close())
 		}
 		s.closeErr = errors.Join(errs...)
 	})
