@@ -824,3 +824,179 @@ a {
     padding: 1rem;
   }
 }
+
+/* Client-centric topology and cards */
+.topology-panel .topology-wrap {
+  overflow-x: auto;
+  padding: 0 18px 18px;
+}
+
+.topology-svg {
+  display: block;
+  width: 100%;
+  min-width: 620px;
+  min-height: 300px;
+  background-image: radial-gradient(circle, rgba(104, 114, 107, 0.16) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.topology-edge {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.topology-edge.is-online {
+  stroke: var(--accent);
+  opacity: 0.65;
+}
+
+.topology-edge.is-offline {
+  stroke-dasharray: 5 5;
+  opacity: 0.7;
+}
+
+.topology-link {
+  cursor: pointer;
+}
+
+.topology-node rect {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 1.5;
+  transition: stroke 140ms ease, fill 140ms ease;
+}
+
+.topology-node.topology-client rect {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+
+.topology-node.is-offline rect {
+  fill: var(--surface-muted);
+}
+
+.topology-node.is-offline {
+  opacity: 0.78;
+}
+
+.topology-link:hover .topology-node rect,
+.topology-link:focus .topology-node rect {
+  stroke: var(--accent-strong);
+  fill: var(--accent-soft);
+}
+
+.topology-label {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  text-anchor: middle;
+}
+
+.topology-sub {
+  fill: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  text-anchor: middle;
+}
+
+.client-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  padding: 0 20px 20px;
+}
+
+.client-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(24, 36, 30, 0.04);
+}
+
+.client-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.client-card-title {
+  display: block;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.client-card-title:hover {
+  color: var(--accent);
+}
+
+.client-card-servers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.server-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 11.5px;
+  text-decoration: none;
+}
+
+.server-chip.is-online {
+  border-color: rgba(47, 107, 82, 0.35);
+  background: var(--accent-soft);
+}
+
+.server-chip.is-offline {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+.server-chip:hover {
+  border-color: var(--accent);
+}
+
+.server-chip-state {
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.client-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.client-card-foot .back-link {
+  color: var(--accent);
+}
+
+@media (max-width: 680px) {
+  .topbar-nav {
+    margin-left: 14px;
+    gap: 9px;
+  }
+
+  .client-card-grid {
+    grid-template-columns: 1fr;
+  }
+}

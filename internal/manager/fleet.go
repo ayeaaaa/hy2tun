@@ -34,6 +34,7 @@ type FleetClientView struct {
 	Version      string
 	Online       bool
 	MappingCount int
+	LastSeen     time.Time
 	Servers      []FleetClientServerView
 	Conflict     bool
 }
@@ -111,6 +112,9 @@ func (i *Inventory) FleetClients(ctx context.Context) ([]FleetClientView, []Flee
 			}
 			entry.Online = entry.Online || client.Online
 			entry.MappingCount += len(client.Mappings)
+			if entry.LastSeen.Before(client.LastSeen) {
+				entry.LastSeen = client.LastSeen
+			}
 			if entry.Version == "" {
 				entry.Version = client.Version
 			}

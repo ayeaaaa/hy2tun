@@ -47,15 +47,17 @@ manager 的主视图是 **客户端**。登录后会读取每个已配置服务�
 - 同一 ID 但名称不同会标记为冲突；
 - 没有可用 ID 的记录仍会显示，但归为“未归组客户端”。
 
-客户机详情页会列出它连接的每台服务端，包括管理地址、在线状态、版本、映射数量，
-以及进入该服务端映射编辑器的链接。**服务器** 页面仍保留，负责服务端接入和上游
-API 凭据管理；数据面仍是原有的 `hy2tund`/`hy2tun`，manager 只做聚合。
+**客户端** 首页包含全局 SVG 拓扑（左侧服务端、右侧客户机）和客户机卡片。点击
+拓扑节点或卡片进入客户机详情；详情页以客户机为中心展示局部拓扑，并列出每台
+连接的服务端、管理地址、在线状态、版本、映射数量，以及进入该服务端映射编辑器
+的链接。**服务器** 页面仍保留，负责服务端接入和上游 API 凭据管理；数据面仍是
+原有的 `hy2tund`/`hy2tun`，manager 只做聚合。
 
 ## 下载
 
 manager 使用独立版本和发布标签：
 
-<https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.4>
+<https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.5>
 
 归档包含：
 
@@ -69,7 +71,7 @@ manager 使用独立版本和发布标签：
 ## 安装
 
 ```sh
-tar -xzf hy2tun-manager_0.1.4_linux_amd64.tar.gz
+tar -xzf hy2tun-manager_0.1.5_linux_amd64.tar.gz
 sudo useradd --system --user-group --home-dir /var/lib/hy2tun-manager \
   --shell /usr/sbin/nologin hy2tun-manager
 sudo install -m 0755 hy2tun-manager /usr/local/bin/hy2tun-manager
@@ -206,7 +208,7 @@ sudo systemctl start hy2tun-manager
 
 ```sh
 make build-manager
-VERSION=0.1.4 ./scripts/release-manager.sh
+VERSION=0.1.5 ./scripts/release-manager.sh
 ```
 
 只构建 Linux amd64/arm64。发布脚本不会修改 `hy2tund`/`hy2tun` 的现有发布矩阵。

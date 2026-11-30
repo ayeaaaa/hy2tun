@@ -7,6 +7,8 @@ import (
 type fleetClientsPageData struct {
 	pageBase
 	Clients             []FleetClientView
+	Servers             []ServerView
+	Graph               FleetGraphView
 	Errors              []FleetClientError
 	InventoryConfigured bool
 }
@@ -14,6 +16,7 @@ type fleetClientsPageData struct {
 type fleetClientPageData struct {
 	pageBase
 	Client  FleetClientView
+	Graph   FleetGraphView
 	Errors  []FleetClientError
 	Missing bool
 }
@@ -25,6 +28,8 @@ func (s *WebServer) handleFleetClientsPage(w http.ResponseWriter, r *http.Reques
 	}
 	if s.inventory != nil {
 		data.Clients, data.Errors = s.inventory.FleetClients(r.Context())
+		data.Servers = s.inventory.List()
+		data.Graph = BuildFleetGraph(data.Clients, data.Servers)
 	}
 	s.render(w, http.StatusOK, s.fleetClientsTemplate, data)
 }
@@ -40,6 +45,7 @@ func (s *WebServer) handleFleetClientPage(w http.ResponseWriter, r *http.Request
 	data := fleetClientPageData{
 		pageBase: s.page("客户端 "+key, s.sessions.Username(r)),
 		Client:   client,
+		Graph:    BuildClientGraph(client),
 		Errors:   errs,
 		Missing:  !ok,
 	}

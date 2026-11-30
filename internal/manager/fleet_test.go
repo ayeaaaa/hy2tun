@@ -35,6 +35,19 @@ func TestFleetClientsAggregatesByClientID(t *testing.T) {
 	require.Equal(t, 2, byID["c1"].MappingCount)
 	require.Len(t, byID["c2"].Servers, 2)
 	require.False(t, byID["c2"].Online)
+
+	servers := inv.List()
+	graph := BuildFleetGraph(clients, servers)
+	require.Len(t, graph.Servers, 2)
+	require.Len(t, graph.Clients, 2)
+	require.Len(t, graph.Edges, 4)
+	require.Contains(t, graph.Servers[0].Href, "servers/")
+	require.Contains(t, graph.Clients[0].Href, "clients/")
+
+	detail := BuildClientGraph(byID["c1"])
+	require.Len(t, detail.Clients, 1)
+	require.Len(t, detail.Servers, 2)
+	require.Len(t, detail.Edges, 2)
 }
 
 func TestFleetClientsPageAndDetail(t *testing.T) {
@@ -66,6 +79,7 @@ func TestFleetClientsPageAndDetail(t *testing.T) {
 	require.NoError(t, err)
 	body := readBody(t, resp)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Contains(t, body, "全局拓扑")
 	require.Contains(t, body, "全部客户机")
 	require.Contains(t, body, "laptop")
 	require.Contains(t, body, "phone")
@@ -79,6 +93,7 @@ func TestFleetClientsPageAndDetail(t *testing.T) {
 	require.NoError(t, err)
 	body = readBody(t, resp)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Contains(t, body, "连接拓扑")
 	require.Contains(t, body, "连接的服务端")
 	require.Contains(t, body, "us")
 	require.Contains(t, body, "sg")

@@ -50,7 +50,10 @@ list from every configured server and groups records by their stable upstream
 - the same ID with different names is marked as a conflict;
 - a record without a usable ID is kept visible as an ungrouped client.
 
-The client detail page lists every connected server with its management URL,
+The **Clients** page has a global SVG topology (servers on the left, clients on
+the right) plus a card per client. Click a client node or card to open a local
+topology with that client at the center and its connected servers around it.
+The detail page also lists every server connection with its management URL,
 online state, version, mapping count, and a link to that server's mapping
 editor. The server inventory remains available under **Servers** and is still
 the source of truth for upstream API access. Read the server/client data plane

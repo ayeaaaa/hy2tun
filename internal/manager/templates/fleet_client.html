@@ -28,6 +28,47 @@
 </div>
 {{end}}
 
+<section class="panel topology-panel" aria-labelledby="client-topology-heading">
+  <div class="panel-section panel-heading">
+    <h2 id="client-topology-heading">连接拓扑</h2>
+    <p class="muted">客户机位于中心，连线指向它连接的上游服务端。</p>
+  </div>
+  {{if .Graph.Servers}}
+  <div class="topology-wrap">
+    <svg class="topology-svg" viewBox="0 0 {{.Graph.Width}} {{.Graph.Height}}" role="img" aria-label="客户机连接拓扑">
+      <title>客户机连接拓扑</title>
+      <g class="topology-edges">
+        {{range .Graph.Edges}}
+        <path class="topology-edge {{if .Online}}is-online{{else}}is-offline{{end}}" d="{{.D}}"></path>
+        {{end}}
+      </g>
+      <g class="topology-nodes">
+        {{range .Graph.Clients}}
+        <a href="{{$.BasePath}}{{.Href}}" class="topology-link">
+          <g class="topology-node topology-client {{if .Online}}is-online{{else}}is-offline{{end}}" transform="translate({{.X}} {{.Y}})">
+            <rect x="-110" y="-30" width="220" height="60" rx="12"></rect>
+            <text class="topology-label" x="0" y="-4">{{.Label}}</text>
+            <text class="topology-sub" x="0" y="15">{{.GraphSubtitle}}</text>
+          </g>
+        </a>
+        {{end}}
+        {{range .Graph.Servers}}
+        <a href="{{$.BasePath}}{{.Href}}" class="topology-link">
+          <g class="topology-node topology-server {{if .Online}}is-online{{else}}is-offline{{end}}" transform="translate({{.X}} {{.Y}})">
+            <rect x="-100" y="-30" width="200" height="60" rx="12"></rect>
+            <text class="topology-label" x="0" y="-4">{{.Label}}</text>
+            <text class="topology-sub" x="0" y="15">{{.GraphSubtitle}}</text>
+          </g>
+        </a>
+        {{end}}
+      </g>
+    </svg>
+  </div>
+  {{else}}
+  <div class="panel-section empty-inline"><p class="muted">当前没有可展示的服务端连接。</p></div>
+  {{end}}
+</section>
+
 <section class="panel" aria-labelledby="client-connections-heading">
   <div class="panel-section panel-heading">
     <h2 id="client-connections-heading">连接的服务端</h2>

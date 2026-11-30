@@ -29,46 +29,81 @@
 </div>
 {{end}}
 
+<section class="panel topology-panel" aria-labelledby="fleet-topology-heading">
+  <div class="panel-section panel-heading">
+    <h2 id="fleet-topology-heading">全局拓扑</h2>
+    <p class="muted">每台服务器在左侧，客户机在右侧；连线表示客户机的上游连接。点击节点查看详情。</p>
+  </div>
+  {{if .Graph.Clients}}
+  <div class="topology-wrap">
+    <svg class="topology-svg" viewBox="0 0 {{.Graph.Width}} {{.Graph.Height}}" role="img" aria-label="客户机与服务器拓扑">
+      <title>客户机与服务器拓扑</title>
+      <g class="topology-edges">
+        {{range .Graph.Edges}}
+        <path class="topology-edge {{if .Online}}is-online{{else}}is-offline{{end}}" d="{{.D}}"></path>
+        {{end}}
+      </g>
+      <g class="topology-nodes">
+        {{range .Graph.Servers}}
+        <a href="{{$.BasePath}}{{.Href}}" class="topology-link">
+          <g class="topology-node topology-server {{if .Online}}is-online{{else}}is-offline{{end}}" transform="translate({{.X}} {{.Y}})">
+            <rect x="-100" y="-30" width="200" height="60" rx="12"></rect>
+            <text class="topology-label" x="0" y="-4">{{.Label}}</text>
+            <text class="topology-sub" x="0" y="15">{{.GraphSubtitle}}</text>
+          </g>
+        </a>
+        {{end}}
+        {{range .Graph.Clients}}
+        <a href="{{$.BasePath}}{{.Href}}" class="topology-link">
+          <g class="topology-node topology-client {{if .Online}}is-online{{else}}is-offline{{end}}" transform="translate({{.X}} {{.Y}})">
+            <rect x="-110" y="-30" width="220" height="60" rx="12"></rect>
+            <text class="topology-label" x="0" y="-4">{{.Label}}</text>
+            <text class="topology-sub" x="0" y="15">{{.GraphSubtitle}}</text>
+          </g>
+        </a>
+        {{end}}
+      </g>
+    </svg>
+  </div>
+  {{else}}
+  <div class="panel-section empty-inline">
+    <p class="muted">还没有可展示的客户机。</p>
+  </div>
+  {{end}}
+</section>
+
 {{if .Clients}}
 <section class="panel" aria-labelledby="fleet-clients-heading">
   <div class="panel-section panel-heading">
     <h2 id="fleet-clients-heading">全部客户机</h2>
-    <p class="muted">共 {{len .Clients}} 台客户机；客户端 ID 是跨服务端的聚合主键。</p>
+    <p class="muted">共 {{len .Clients}} 台客户机；卡片中的服务端标签可直接进入服务端页面。</p>
   </div>
-  <div class="table-wrap">
-    <table class="data-table client-table">
-      <thead>
-        <tr>
-          <th scope="col">客户机</th>
-          <th scope="col">状态</th>
-          <th scope="col">连接的服务端</th>
-          <th scope="col" class="num">映射</th>
-          <th scope="col">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .Clients}}
-        <tr>
-          <td>
-            <a class="server-link" href="{{$.BasePath}}clients/{{.PathID}}">{{.DisplayName}}</a>
-            <div class="muted mono wrap">{{if .ID}}{{.ID}}{{else}}无 client.id{{end}}</div>
-            {{if .Conflict}}<span class="state-badge warn">同名冲突</span>{{end}}
-          </td>
-          <td><span class="state-badge {{.StateClass}}">{{.StateLabel}}</span></td>
-          <td>
-            {{range .Servers}}
-            <div><a class="server-link" href="{{$.BasePath}}servers/{{.ClientPath}}">{{.ServerName}}</a>
-              <span class="muted mono">{{.BaseURL}}</span>
-              <span class="state-badge {{.StateClass}}">{{.StateLabel}}</span>
-            </div>
-            {{end}}
-          </td>
-          <td class="num">{{.MappingCount}}</td>
-          <td><a class="btn btn-quiet btn-sm" href="{{$.BasePath}}clients/{{.PathID}}">查看详情</a></td>
-        </tr>
+  <div class="client-card-grid">
+    {{range .Clients}}
+    <article class="client-card">
+      <header class="client-card-head">
+        <div>
+          <a class="client-card-title" href="{{$.BasePath}}clients/{{.PathID}}">{{.DisplayName}}</a>
+          <div class="muted mono wrap">{{if .ID}}{{.ID}}{{else}}无 client.id{{end}}</div>
+        </div>
+        <span class="state-badge {{.StateClass}}">{{.StateLabel}}</span>
+      </header>
+      {{if .Conflict}}<span class="state-badge warn">同一 ID 名称冲突</span>{{end}}
+      <div class="client-card-servers">
+        {{range .Servers}}
+        <a class="server-chip {{.StateClass}}" href="{{$.BasePath}}servers/{{.ClientPath}}">
+          <span class="server-chip-name">{{.ServerName}}</span>
+          <span class="server-chip-state">{{.StateLabel}}</span>
+        </a>
         {{end}}
-      </tbody>
-    </table>
+      </div>
+      <footer class="client-card-foot">
+        <span>{{.MappingCount}} 条映射</span>
+        <span>最后在线 {{time .LastSeen}}</span>
+        <a class="back-link" href="{{$.BasePath}}clients/{{.PathID}}">查看详情</a>
+      </footer>
+    </article>
+    {{end}}
   </div>
 </section>
 {{else if not .Errors}}
