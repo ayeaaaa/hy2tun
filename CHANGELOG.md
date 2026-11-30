@@ -4,6 +4,21 @@
 
 All notable changes to this project are documented here.
 
+## v1.8.0 - 2026-11-30
+
+### Added
+
+- Added opt-in `firewall.auto_open` for `hy2tund`. When enabled, the server
+  dynamically adds and removes host firewall accept rules for the bound
+  transport port and each live public mapping port; `local`-exposure mappings
+  are excluded. It supports nftables, OpenWrt `fw4` (preferring the `inet fw4`
+  input chain), and iptables/ip6tables, requires root or `CAP_NET_ADMIN`, and
+  never changes cloud security groups.
+- The switch is off by default. If no supported firewall backend is available,
+  startup fails instead of silently leaving the ports closed. On OpenWrt, an
+  `fw4 reload` recreates `inet fw4` and removes runtime rules, so restart
+  `hy2tund` after a firewall reload when mappings must stay open.
+
 ## v1.7.4 - 2026-11-27
 
 ### Added
