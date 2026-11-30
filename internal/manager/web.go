@@ -239,7 +239,13 @@ func (s *WebServer) routes() http.Handler {
 	mux.Handle("PUT /api/servers/{id}/settings/credentials", s.mutation(http.HandlerFunc(s.handleRotateServerCredentials)))
 	mux.Handle("POST /api/servers/{id}/settings/credentials/revoke", s.mutation(http.HandlerFunc(s.handleRevokeServerCredentials)))
 
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(s.static))))
+	staticFiles := http.StripPrefix("/static/", http.FileServer(http.FS(s.static)))
+	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".webmanifest") {
+			w.Header().Set("Content-Type", "application/manifest+json")
+		}
+		staticFiles.ServeHTTP(w, r)
+	}))
 
 	var handler http.Handler = mux
 	if s.base != "/" {

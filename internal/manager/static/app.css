@@ -117,12 +117,11 @@ a {
   text-decoration: none;
 }
 
-.brand-dot {
-  width: 0.72rem;
-  height: 0.72rem;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
+.brand-mark {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: block;
 }
 
 .brand-name {
@@ -255,8 +254,11 @@ a {
   box-shadow: var(--shadow);
 }
 
-.login-card .eyebrow {
-  margin-bottom: 0.85rem;
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
 }
 
 .login-card h1 {

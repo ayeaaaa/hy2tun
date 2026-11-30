@@ -8,6 +8,11 @@
   <meta name="csrf-header" content="{{.CSRFHeader}}">
   <meta name="csrf-value" content="{{.CSRFValue}}">
   <title>{{.Title}} · hy2tun 管理器</title>
+  <link rel="icon" href="{{.BasePath}}static/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="{{.BasePath}}static/favicon.svg">
+  <link rel="apple-touch-icon" href="{{.BasePath}}static/apple-touch-icon.png">
+  <link rel="manifest" href="{{.BasePath}}static/site.webmanifest">
+  <meta name="theme-color" content="#2f6b52">
   <link rel="stylesheet" href="{{.BasePath}}static/app.css">
 </head>
 <body class="{{if .Username}}app-body{{else}}login-body{{end}}" data-base-path="{{.BasePath}}">
@@ -15,7 +20,10 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="{{.BasePath}}clients" aria-label="hy2tun 管理器客户端首页">
-        <span class="brand-dot" aria-hidden="true"></span>
+        <picture aria-hidden="true">
+          <source srcset="{{.BasePath}}static/mark-dark.svg" media="(prefers-color-scheme: dark)">
+          <img class="brand-mark" src="{{.BasePath}}static/mark.svg" width="18" height="18" alt="">
+        </picture>
         <span class="brand-name">hy2tun</span>
         <span class="brand-sub">管理器</span>
       </a>

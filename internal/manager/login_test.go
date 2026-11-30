@@ -150,6 +150,12 @@ func TestLoginPageStaticAssetsAndSecurityHeaders(t *testing.T) {
 	require.Contains(t, body, `action="/api/login"`)
 	require.Contains(t, body, `name="csrf-header"`)
 	require.Contains(t, body, `href="/static/app.css"`)
+	require.Contains(t, body, `link rel="icon" href="/static/favicon.ico"`)
+	require.Contains(t, body, `link rel="icon" type="image/svg+xml" href="/static/favicon.svg"`)
+	require.Contains(t, body, `rel="apple-touch-icon" href="/static/apple-touch-icon.png"`)
+	require.Contains(t, body, `rel="manifest" href="/static/site.webmanifest"`)
+	require.Contains(t, body, `class="brand-mark"`)
+	require.NotContains(t, body, `class="brand-dot"`)
 	require.NotContains(t, strings.ToLower(body), "<iframe")
 	require.Equal(t, "DENY", resp.Header.Get("X-Frame-Options"))
 	require.Contains(t, resp.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'")
@@ -168,6 +174,20 @@ func TestLoginPageStaticAssetsAndSecurityHeaders(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Contains(t, resp.Header.Get("Content-Type"), "javascript")
 	require.Contains(t, jsBody, "csrf-header")
+
+	resp, err = ts.Client().Get(ts.URL + "/static/favicon.ico")
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	readBody(t, resp)
+	require.Contains(t, resp.Header.Get("Content-Type"), "image")
+
+	resp, err = ts.Client().Get(ts.URL + "/static/site.webmanifest")
+	require.NoError(t, err)
+	manifestBody := readBody(t, resp)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "application/manifest+json", resp.Header.Get("Content-Type"))
+	require.Contains(t, manifestBody, "hy2tun 管理器")
+	require.Contains(t, manifestBody, "icon-192.png")
 }
 
 func TestWebServerHonorsBasePath(t *testing.T) {
@@ -192,6 +212,7 @@ func TestWebServerHonorsBasePath(t *testing.T) {
 	body := readBody(t, resp)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Contains(t, body, `href="/manager/static/app.css"`)
+	require.Contains(t, body, `href="/manager/static/favicon.ico"`)
 	require.Contains(t, body, `action="/manager/api/login"`)
 
 	resp, err = ts.Client().PostForm(ts.URL+"/manager/api/login", url.Values{

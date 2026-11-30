@@ -1,7 +1,14 @@
 {{define "content"}}
 <section class="login-shell">
   <div class="login-card">
-    <p class="eyebrow">hy2tun 管理器</p>
+    <div class="login-brand">
+      <picture aria-hidden="true">
+        <source srcset="{{.BasePath}}static/mark-dark.svg" media="(prefers-color-scheme: dark)">
+        <img class="brand-mark" src="{{.BasePath}}static/mark.svg" width="20" height="20" alt="">
+      </picture>
+      <span class="brand-name">hy2tun</span>
+      <span class="brand-sub">管理器</span>
+    </div>
     <h1>登录管理控制台</h1>
     <p class="muted">使用管理器管理员账号访问服务器控制平面。</p>
     <div class="alert" id="login-error" role="alert" hidden></div>
