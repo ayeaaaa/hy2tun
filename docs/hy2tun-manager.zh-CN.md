@@ -57,7 +57,7 @@ manager 的主视图是 **客户端**。登录后会读取每个已配置服务�
 
 manager 使用独立版本和发布标签：
 
-<https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.5>
+<https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.6>
 
 归档包含：
 
@@ -71,7 +71,7 @@ manager 使用独立版本和发布标签：
 ## 安装
 
 ```sh
-tar -xzf hy2tun-manager_0.1.5_linux_amd64.tar.gz
+tar -xzf hy2tun-manager_0.1.6_linux_amd64.tar.gz
 sudo useradd --system --user-group --home-dir /var/lib/hy2tun-manager \
   --shell /usr/sbin/nologin hy2tun-manager
 sudo install -m 0755 hy2tun-manager /usr/local/bin/hy2tun-manager
@@ -208,7 +208,7 @@ sudo systemctl start hy2tun-manager
 
 ```sh
 make build-manager
-VERSION=0.1.5 ./scripts/release-manager.sh
+VERSION=0.1.6 ./scripts/release-manager.sh
 ```
 
 只构建 Linux amd64/arm64。发布脚本不会修改 `hy2tund`/`hy2tun` 的现有发布矩阵。

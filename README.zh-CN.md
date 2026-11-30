@@ -430,7 +430,7 @@ sudo ./scripts/install.sh client
 
 ## hy2tun-manager（可选多服务端控制台）
 
-[![manager release](https://img.shields.io/github/v/release/ayeaaaa/hy2tun?filter=hy2tun-manager-*&label=hy2tun-manager)](https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.5)
+[![manager release](https://img.shields.io/github/v/release/ayeaaaa/hy2tun?filter=hy2tun-manager-*&label=hy2tun-manager)](https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.6)
 
 `hy2tun-manager` 是一个独立、可选的多服务端控制台，用于管理已有的
 `hy2tund` 服务端。每台服务端只需接入一次（反向代理后的 Web 地址和管理员

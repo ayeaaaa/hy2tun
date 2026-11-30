@@ -507,7 +507,7 @@ exist. Edit the config before starting the service.
 
 ## hy2tun-manager (optional multi-server control plane)
 
-[![manager release](https://img.shields.io/github/v/release/ayeaaaa/hy2tun?filter=hy2tun-manager-*&label=hy2tun-manager)](https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.5)
+[![manager release](https://img.shields.io/github/v/release/ayeaaaa/hy2tun?filter=hy2tun-manager-*&label=hy2tun-manager)](https://github.com/ayeaaaa/hy2tun/releases/tag/hy2tun-manager-v0.1.6)
 
 `hy2tun-manager` is a separate, optional control plane for a fleet of existing
 `hy2tund` servers. Add each server's reverse-proxied Web URL and administrator
