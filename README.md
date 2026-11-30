@@ -1693,7 +1693,9 @@ and falls back to iptables/ip6tables or a dedicated nftables table. It is off by
 default, requires root or `CAP_NET_ADMIN`, and does not change cloud security
 groups. Local-exposure mappings do not receive a public rule. If no supported
 backend is available, startup fails rather than silently leaving the ports
-closed.
+closed. On OpenWrt, the rule is inserted into fw4's runtime chain; a
+`fw4 reload` recreates `inet fw4` and removes it, so restart `hy2tund` after a
+firewall reload if the mapping must stay open.
 
 On the client host, follow the outbound column above: `hy2` needs UDP only,
 `tcp` needs TCP only, and `hy2+tcp` needs both. Windows may show a firewall

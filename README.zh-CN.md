@@ -1489,6 +1489,8 @@ Linux 上可以在 `server.yaml` 中设置可选的 `firewall.auto_open: true`�
 `fw4` 的 `inet fw4` input 链；也支持 iptables/ip6tables 和独立的 nftables 表。
 默认关闭，需要 root 或 `CAP_NET_ADMIN`，不会修改云安全组；`local` 暴露范围的
 映射不会添加公网规则。如果没有可用后端，启动会失败，而不是静默留下端口关闭状态。
+OpenWrt 上规则插入 fw4 的运行时链；`fw4 reload` 会重建 `inet fw4` 并清掉规则，
+防火墙重载后如需保持映射，需要重启 `hy2tund`。
 
 客户端主机按上表的出站列配置：`hy2` 只需要 UDP，`tcp` 只需要 TCP，
 `hy2+tcp` 两者都需要。Windows 可能会为客户端 Web 控制台弹出防火墙提示；
