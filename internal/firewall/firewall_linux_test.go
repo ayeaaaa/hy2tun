@@ -15,8 +15,10 @@ import (
 )
 
 type fakeRunner struct {
-	paths map[string]bool
-	cmds  [][]string
+	paths   map[string]bool
+	cmds    [][]string
+	fail    map[string]error
+	outputs map[string]string
 }
 
 func (f *fakeRunner) LookPath(file string) (string, error) {
@@ -31,8 +33,25 @@ type fakePathError struct{ file string }
 func (e *fakePathError) Error() string { return e.file + " not found" }
 
 func (f *fakeRunner) Run(name string, args ...string) error {
-	f.cmds = append(f.cmds, append([]string{name}, args...))
-	return nil
+	cmd := append([]string{name}, args...)
+	f.cmds = append(f.cmds, cmd)
+	return f.errFor(cmd)
+}
+
+func (f *fakeRunner) Output(name string, args ...string) (string, error) {
+	cmd := append([]string{name}, args...)
+	f.cmds = append(f.cmds, cmd)
+	if err := f.errFor(cmd); err != nil {
+		return "", err
+	}
+	return f.outputs[strings.Join(cmd, " ")], nil
+}
+
+func (f *fakeRunner) errFor(cmd []string) error {
+	if f.fail == nil {
+		return nil
+	}
+	return f.fail[strings.Join(cmd, " ")]
 }
 
 func TestRedirectRangesSkipsFirstPort(t *testing.T) {

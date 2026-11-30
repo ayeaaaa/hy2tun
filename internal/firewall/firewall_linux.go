@@ -19,6 +19,7 @@ import (
 type commandRunner interface {
 	LookPath(string) (string, error)
 	Run(string, ...string) error
+	Output(string, ...string) (string, error)
 }
 
 type osCommandRunner struct{}
@@ -26,16 +27,21 @@ type osCommandRunner struct{}
 func (osCommandRunner) LookPath(file string) (string, error) { return exec.LookPath(file) }
 
 func (osCommandRunner) Run(name string, args ...string) error {
+	_, err := (osCommandRunner{}).Output(name, args...)
+	return err
+}
+
+func (osCommandRunner) Output(name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 	if ctx.Err() != nil {
-		return fmt.Errorf("%s %v: %w", name, args, ctx.Err())
+		return "", fmt.Errorf("%s %v: %w", name, args, ctx.Err())
 	}
 	if err != nil {
-		return fmt.Errorf("%s %v: %w: %s", name, args, err, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("%s %v: %w: %s", name, args, err, strings.TrimSpace(string(out)))
 	}
-	return nil
+	return string(out), nil
 }
 
 // SetupUDPPortRedirect redirects every port in ranges except the first bind

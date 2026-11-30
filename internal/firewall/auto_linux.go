@@ -4,6 +4,7 @@ package firewall
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"strconv"
@@ -11,17 +12,25 @@ import (
 	"sync"
 )
 
-const autoOpenComment = "hy2tun auto-open"
+const autoOpenComment = "hy2tun-auto-open"
 
-var errNoFirewallBackend = errors.New("firewall auto-open: no iptables/ip6tables binary found")
+var errNoFirewallBackend = errors.New("firewall auto-open: no usable nftables or iptables/ip6tables backend found")
+
+// autoBackend owns the platform-specific rule primitives used by AutoOpen.
+type autoBackend interface {
+	Name() string
+	Add(protocol string, port int) (io.Closer, error)
+	Close() error
+}
 
 // AutoOpen adds and removes host INPUT accept rules for dynamically bound
 // public ports. It is intentionally opt-in; it never changes cloud security
-// groups, and requires a firewall backend capable of iptables-compatible
-// commands.
+// groups. On OpenWrt it prefers the fw4 nftables table, falling back to
+// iptables/ip6tables on legacy systems and then to a dedicated nftables table
+// on nft-only hosts.
 type AutoOpen struct {
-	runner commandRunner
-	log    *slog.Logger
+	backend autoBackend
+	log     *slog.Logger
 
 	mu    sync.Mutex
 	rules map[autoRuleKey]*autoRule
@@ -33,8 +42,8 @@ type autoRuleKey struct {
 }
 
 type autoRule struct {
-	refs    int
-	closers *closerFuncs
+	refs   int
+	closer io.Closer
 }
 
 type autoRuleCloser struct {
@@ -44,8 +53,8 @@ type autoRuleCloser struct {
 	err   error
 }
 
-// NewAutoOpen detects usable iptables/ip6tables binaries. It returns an error
-// when the opt-in switch is enabled but no supported backend exists.
+// NewAutoOpen detects a usable firewall backend. It returns an error when the
+// opt-in switch is enabled but no supported backend exists.
 func NewAutoOpen(log *slog.Logger) (*AutoOpen, error) {
 	if log == nil {
 		log = slog.Default()
@@ -60,23 +69,41 @@ func newAutoOpenWithRunner(r commandRunner, log *slog.Logger) (*AutoOpen, error)
 	if log == nil {
 		log = slog.Default()
 	}
-	var binaries []string
-	for _, name := range []string{"iptables", "ip6tables"} {
-		if _, err := r.LookPath(name); err == nil {
-			binaries = append(binaries, name)
-		}
+	backend, err := detectAutoBackend(r)
+	if err != nil {
+		return nil, err
 	}
-	if len(binaries) == 0 {
-		return nil, errNoFirewallBackend
-	}
-	return &AutoOpen{
-		runner: &binaryRunner{base: r, binaries: binaries},
-		log:    log,
-		rules:  make(map[autoRuleKey]*autoRule),
-	}, nil
+	log.Info("firewall auto-open backend selected", "backend", backend.Name())
+	return &AutoOpen{backend: backend, log: log, rules: make(map[autoRuleKey]*autoRule)}, nil
 }
 
-// Open adds a host INPUT accept rule for one protocol and port. Returns a
+func detectAutoBackend(r commandRunner) (autoBackend, error) {
+	// OpenWrt 22.03+ uses fw4, whose input chain is in the inet fw4 table.
+	// Prefer it over the iptables compatibility binaries that may also be
+	// installed.
+	if _, err := r.LookPath("fw4"); err == nil {
+		if _, err := r.LookPath("nft"); err == nil && r.Run("nft", "list", "table", "inet", "fw4") == nil {
+			return &nftFW4AutoBackend{runner: r}, nil
+		}
+	}
+
+	var iptablesBins []string
+	for _, name := range []string{"iptables", "ip6tables"} {
+		if _, err := r.LookPath(name); err == nil {
+			iptablesBins = append(iptablesBins, name)
+		}
+	}
+	if len(iptablesBins) > 0 {
+		return &iptablesAutoBackend{runner: r, binaries: iptablesBins}, nil
+	}
+
+	if _, err := r.LookPath("nft"); err == nil {
+		return &nftGenericAutoBackend{runner: r}, nil
+	}
+	return nil, errNoFirewallBackend
+}
+
+// Open adds a host INPUT accept rule for one protocol and port. It returns a
 // closer that removes the rule when the last reference is closed.
 func (a *AutoOpen) Open(protocol string, port int) (io.Closer, error) {
 	protocol = strings.ToLower(strings.TrimSpace(protocol))
@@ -86,7 +113,7 @@ func (a *AutoOpen) Open(protocol string, port int) (io.Closer, error) {
 	if port < 1 || port > 65535 {
 		return nil, &invalidPortError{port: port}
 	}
-	if a == nil {
+	if a == nil || a.backend == nil {
 		return nil, errNoFirewallBackend
 	}
 	key := autoRuleKey{protocol: protocol, port: port}
@@ -96,22 +123,12 @@ func (a *AutoOpen) Open(protocol string, port int) (io.Closer, error) {
 		existing.refs++
 		return &autoRuleCloser{owner: a, key: key}, nil
 	}
-	closers := &closerFuncs{}
-	for _, bin := range a.runner.(*binaryRunner).binaries {
-		args := []string{"-I", "INPUT", "-p", protocol, "--dport", strconv.Itoa(port),
-			"-m", "comment", "--comment", autoOpenComment, "-j", "ACCEPT"}
-		if err := a.runner.Run(bin, args...); err != nil {
-			_ = closers.Close()
-			return nil, err
-		}
-		binCopy := bin
-		closers.add(func() {
-			_ = a.runner.Run(binCopy, "-D", "INPUT", "-p", protocol, "--dport", strconv.Itoa(port),
-				"-m", "comment", "--comment", autoOpenComment, "-j", "ACCEPT")
-		})
+	closer, err := a.backend.Add(protocol, port)
+	if err != nil {
+		return nil, err
 	}
-	a.rules[key] = &autoRule{refs: 1, closers: closers}
-	a.log.Info("firewall auto-open enabled", "protocol", protocol, "port", port)
+	a.rules[key] = &autoRule{refs: 1, closer: closer}
+	a.log.Info("firewall auto-open enabled", "protocol", protocol, "port", port, "backend", a.backend.Name())
 	return &autoRuleCloser{owner: a, key: key}, nil
 }
 
@@ -124,17 +141,20 @@ func (a *AutoOpen) Close() error {
 	a.mu.Lock()
 	rules := a.rules
 	a.rules = make(map[autoRuleKey]*autoRule)
+	backend := a.backend
 	a.mu.Unlock()
 	var errs []error
 	for _, rule := range rules {
-		if err := rule.closers.Close(); err != nil {
+		if err := rule.closer.Close(); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	if len(errs) == 0 {
-		return nil
+	if backend != nil {
+		if err := backend.Close(); err != nil {
+			errs = append(errs, err)
+		}
 	}
-	return errs[0]
+	return errors.Join(errs...)
 }
 
 func (c *autoRuleCloser) Close() error {
@@ -155,21 +175,161 @@ func (c *autoRuleCloser) Close() error {
 		}
 		delete(c.owner.rules, c.key)
 		c.owner.mu.Unlock()
-		c.err = rule.closers.Close()
+		c.err = rule.closer.Close()
 	})
 	return c.err
 }
 
-type binaryRunner struct {
-	base     commandRunner
+// iptablesAutoBackend adds rules to the legacy INPUT chain. It covers systems
+// with iptables/ip6tables but no fw4 table.
+type iptablesAutoBackend struct {
+	runner   commandRunner
 	binaries []string
 }
 
-func (r *binaryRunner) LookPath(file string) (string, error) { return r.base.LookPath(file) }
+func (b *iptablesAutoBackend) Name() string { return "iptables" }
 
-func (r *binaryRunner) Run(name string, args ...string) error {
-	return r.base.Run(name, args...)
+func (b *iptablesAutoBackend) Add(protocol string, port int) (io.Closer, error) {
+	comment := autoRuleComment(protocol, port)
+	cleanup := &closerFuncs{}
+	portText := strconv.Itoa(port)
+	for _, bin := range b.binaries {
+		args := []string{"-I", "INPUT", "-p", protocol, "--dport", portText,
+			"-m", "comment", "--comment", comment, "-j", "ACCEPT"}
+		if err := b.runner.Run(bin, args...); err != nil {
+			_ = cleanup.Close()
+			return nil, err
+		}
+		binCopy := bin
+		cleanup.add(func() {
+			_ = b.runner.Run(binCopy, "-D", "INPUT", "-p", protocol, "--dport", portText,
+				"-m", "comment", "--comment", comment, "-j", "ACCEPT")
+		})
+	}
+	return cleanup, nil
 }
+
+func (b *iptablesAutoBackend) Close() error { return nil }
+
+// nftFW4AutoBackend inserts rules at the top of OpenWrt fw4's input chain.
+// The inet family covers IPv4 and IPv6 with one rule.
+type nftFW4AutoBackend struct {
+	runner commandRunner
+}
+
+func (b *nftFW4AutoBackend) Name() string { return "nftables-fw4" }
+
+func (b *nftFW4AutoBackend) Add(protocol string, port int) (io.Closer, error) {
+	comment := autoRuleComment(protocol, port)
+	if err := b.runner.Run("nft", "insert", "rule", "inet", "fw4", "input",
+		protocol, "dport", strconv.Itoa(port), "counter", "accept", "comment", comment); err != nil {
+		return nil, err
+	}
+	handle, err := findNFTHandle(b.runner, "inet", "fw4", "input", comment)
+	if err != nil {
+		return nil, err
+	}
+	return closerFunc(func() error {
+		return b.runner.Run("nft", "delete", "rule", "inet", "fw4", "input", "handle", strconv.Itoa(handle))
+	}), nil
+}
+
+func (b *nftFW4AutoBackend) Close() error { return nil }
+
+// nftGenericAutoBackend creates a small independent table for nft-only hosts
+// that do not use fw4. The base chain sits before the normal filter hook.
+type nftGenericAutoBackend struct {
+	runner commandRunner
+	mu     sync.Mutex
+	ready  bool
+}
+
+const autoNFTTable = "hy2tun_auto"
+
+func (b *nftGenericAutoBackend) Name() string { return "nftables" }
+
+func (b *nftGenericAutoBackend) ensure() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ready {
+		return nil
+	}
+	// The fixed table name is ours; remove a stale copy after a crash before
+	// creating the fresh chain.
+	_ = b.runner.Run("nft", "delete", "table", "inet", autoNFTTable)
+	if err := b.runner.Run("nft", "add", "table", "inet", autoNFTTable); err != nil {
+		return err
+	}
+	if err := b.runner.Run("nft", "add", "chain", "inet", autoNFTTable, "input",
+		"{", "type", "filter", "hook", "input", "priority", "-150;", "policy", "accept;", "}"); err != nil {
+		_ = b.runner.Run("nft", "delete", "table", "inet", autoNFTTable)
+		return err
+	}
+	b.ready = true
+	return nil
+}
+
+func (b *nftGenericAutoBackend) Add(protocol string, port int) (io.Closer, error) {
+	if err := b.ensure(); err != nil {
+		return nil, err
+	}
+	comment := autoRuleComment(protocol, port)
+	if err := b.runner.Run("nft", "insert", "rule", "inet", autoNFTTable, "input",
+		protocol, "dport", strconv.Itoa(port), "counter", "accept", "comment", comment); err != nil {
+		return nil, err
+	}
+	handle, err := findNFTHandle(b.runner, "inet", autoNFTTable, "input", comment)
+	if err != nil {
+		return nil, err
+	}
+	return closerFunc(func() error {
+		return b.runner.Run("nft", "delete", "rule", "inet", autoNFTTable, "input", "handle", strconv.Itoa(handle))
+	}), nil
+}
+
+func (b *nftGenericAutoBackend) Close() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.ready {
+		return nil
+	}
+	b.ready = false
+	return b.runner.Run("nft", "delete", "table", "inet", autoNFTTable)
+}
+
+func autoRuleComment(protocol string, port int) string {
+	return fmt.Sprintf("%s-%s-%d", autoOpenComment, protocol, port)
+}
+
+func findNFTHandle(r commandRunner, family, table, chain, comment string) (int, error) {
+	out, err := r.Output("nft", "-a", "list", "chain", family, table, chain)
+	if err != nil {
+		return 0, err
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, comment) {
+			continue
+		}
+		idx := strings.LastIndex(line, "# handle ")
+		if idx < 0 {
+			continue
+		}
+		fields := strings.Fields(line[idx+len("# handle "):])
+		if len(fields) == 0 {
+			continue
+		}
+		handle, err := strconv.Atoi(fields[0])
+		if err != nil {
+			continue
+		}
+		return handle, nil
+	}
+	return 0, fmt.Errorf("firewall auto-open: nft rule handle not found for %s", comment)
+}
+
+type closerFunc func() error
+
+func (f closerFunc) Close() error { return f() }
 
 type unsupportedProtocolError struct{ protocol string }
 

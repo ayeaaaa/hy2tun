@@ -815,7 +815,7 @@ servers:
 | `ports.deny` | 始终拒绝的端口或范围。拒绝优先于允许。 |
 | `ports.auto_range` | 当 `allow` 为空时，`remote_port: 0` 使用的范围。默认 `20000-29999`。 |
 | `ports.offline_reserve` | 离线客户端保留软预约的时长。默认 `24h`。热更新要求至少 `1s`；`0` 会被拒绝。 |
-| `firewall.auto_open` | 可选的 Linux iptables/ip6tables INPUT 规则：自动放行绑定端口的传输监听和每条在线公网映射端口。默认 `false`；不修改云安全组，需要 root 或 `CAP_NET_ADMIN`。 |
+| `firewall.auto_open` | 可选的 Linux nftables/fw4/iptables INPUT 规则：自动放行绑定端口的传输监听和每条在线公网映射端口。默认 `false`；不修改云安全组，需要 root 或 `CAP_NET_ADMIN`。 |
 | `web.listen` | 管理地址。示例使用 `127.0.0.1:7500`。 |
 | `web.username` | 控制台用户名。设置 `web.listen` 时默认 `admin`。 |
 | `web.password_hash` | bcrypt 哈希。为空时首次启动生成密码。 |
@@ -1484,10 +1484,11 @@ UDP 和 TCP 监听是独立 socket，只放行一种协议不会打开另一种�
 阶段完成。
 
 Linux 上可以在 `server.yaml` 中设置可选的 `firewall.auto_open: true`。开启后
-`hy2tund` 会在绑定传输端口和每条公网映射端口时，自动添加 iptables/ip6tables
-INPUT accept 规则，并在监听关闭时删除。默认关闭，需要 root 或
-`CAP_NET_ADMIN`，不会修改云安全组；`local` 暴露范围的映射不会添加公网规则。
-如果没有 iptables/ip6tables 后端，启动会失败，而不是静默留下端口关闭状态。
+`hy2tund` 会在绑定传输端口和每条公网映射端口时，自动添加主机防火墙 accept
+规则，并在监听关闭时删除。实现优先使用 nftables，OpenWrt 上会优先插入
+`fw4` 的 `inet fw4` input 链；也支持 iptables/ip6tables 和独立的 nftables 表。
+默认关闭，需要 root 或 `CAP_NET_ADMIN`，不会修改云安全组；`local` 暴露范围的
+映射不会添加公网规则。如果没有可用后端，启动会失败，而不是静默留下端口关闭状态。
 
 客户端主机按上表的出站列配置：`hy2` 只需要 UDP，`tcp` 只需要 TCP，
 `hy2+tcp` 两者都需要。Windows 可能会为客户端 Web 控制台弹出防火墙提示；
