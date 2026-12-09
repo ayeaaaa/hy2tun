@@ -8,7 +8,7 @@ require (
 	github.com/apernet/quic-go v0.65.1-0.20261109005002-2895f039137a
 	github.com/fatedier/yamux v0.3.0
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
